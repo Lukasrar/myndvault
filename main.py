@@ -56,23 +56,3 @@ if __name__ == "__main__":
     result = chain.invoke({"question": query})
     print("Answer:")
     print(result)
-
-    # query = "Qual é o meu nome?"
-
-    # print("\n--- RETRIEVER DEBUG ---")
-
-    # docs = retriever.invoke(query)
-
-    # for i, doc in enumerate(docs):
-    #     print(f"\nDocument {i + 1}:")
-    #     print(doc.page_content)
-
-    # print("\n--- RAG RESPONSE ---")
-
-    # chain = create_rag_chain()
-
-    # result = chain.invoke({
-    #     "question": query
-    # })
-
-    # print(result)
