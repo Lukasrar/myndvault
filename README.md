@@ -135,6 +135,14 @@ query = "Your question here"
 
 To test only the retrieved documents, use the debug block commented out at the end of `main.py`.
 
+### Run unit tests
+
+Run the unit tests with pytest:
+
+```bash
+uv run pytest
+```
+
 ### Format the code
 
 The formatters declared as dependencies can be run separately:
