@@ -1,15 +1,15 @@
 # MyndVault RAG Local MVP
 
-MyndVault is a local personal assistant that uses RAG (Retrieval-Augmented Generation) to answer questions about personal documents. In this MVP, the project indexes a PDF resume and retrieves relevant information before generating an answer with a language model running through Ollama.
+MyndVault is a local personal assistant that uses RAG (Retrieval-Augmented Generation) to answer questions about personal documents. The FastAPI backend indexes PDF documents and retrieves relevant information before generating an answer with a language model running through Ollama. A Vue 3 frontend starter is included.
 
 The application flow is:
 
-1. `ingestion.py` extracts text from `resume.pdf`.
+1. `apps/backend/ingestion.py` extracts text from `apps/backend/resume.pdf`.
 2. The text is split into smaller chunks with LangChain.
 3. Ollama converts the chunks into embeddings.
-4. The embeddings are stored locally in ChromaDB under `chroma_db/`.
-5. `main.py` retrieves the most relevant chunks for a question.
-6. An Ollama model generates the answer using the retrieved context and the prompt from `prompts/personal_assistant.py`.
+4. The embeddings are stored locally in ChromaDB under `apps/backend/chroma_db/`.
+5. `apps/backend/main.py` retrieves the most relevant chunks for a question.
+6. An Ollama model generates the answer using the retrieved context and the prompt from `apps/backend/prompts/personal_assistant.py`.
 
 ## Requirements
 
@@ -17,10 +17,11 @@ The application flow is:
 - [uv](https://docs.astral.sh/uv/) for environment and dependency management
 - [Ollama](https://ollama.com/) installed and running
 - Ollama models for embeddings and inference
-- A PDF named `resume.pdf` in the project root
+- A PDF named `resume.pdf` in `apps/backend/`
+- Node.js 22.12 or newer and npm for the frontend
 - An operating system compatible with the packages used by the project
 
-The main Python packages declared in `pyproject.toml` are:
+The main Python packages declared in `apps/backend/pyproject.toml` are:
 
 - `langchain`
 - `langchain-chroma`
@@ -32,7 +33,7 @@ The main Python packages declared in `pyproject.toml` are:
 - `black`
 - `isort`
 
-Transitive and reproducible dependencies are recorded in `uv.lock`.
+Transitive and reproducible dependencies are recorded in `apps/backend/uv.lock`.
 
 ## Installation
 
@@ -50,13 +51,13 @@ Install uv if it is not already available:
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-Create the virtual environment and install dependencies:
+Install the backend dependencies from the repository root:
 
 ```bash
-uv sync
+uv sync --project apps/backend
 ```
 
-Install and start Ollama. The models configured for the project are:
+Install and start Ollama. The recommended models are:
 
 ```bash
 ollama pull bge-m3
@@ -64,11 +65,17 @@ ollama pull qwen3:4b
 ollama serve
 ```
 
-To use different models, configure them in the `.env` file.
+To use different models, configure them in `apps/backend/.env`.
+
+Install the frontend dependencies:
+
+```bash
+npm --prefix apps/frontend install
+```
 
 ## Configuration
 
-Create a `.env` file in the project root or update the existing file:
+Create `apps/backend/.env` or update the existing file:
 
 ```dotenv
 OLLAMA_EMBEDDING_MODEL=bge-m3
@@ -90,57 +97,59 @@ Available variables:
 - `LANGSMITH_API_KEY`: optional LangSmith API key.
 - `LANGSMITH_PROJECT`: LangSmith project name.
 
-The Ollama variables are not required for the default models because the code provides fallback values.
+The backend provides fallback model names, but set `OLLAMA_EMBEDDING_MODEL` to the same model when ingesting documents and answering questions. The ingestion script and RAG chain currently have different embedding-model fallbacks, so using the `.env` configuration above avoids indexing and querying with different models.
 
 ## Add Documents
 
-The ingestion script is configured to read `resume.pdf` in the project root:
+The ingestion script is configured to read `resume.pdf` from `apps/backend/`:
 
 ```text
 myndvault-rag-local-mvp/
-├── resume.pdf
-├── ingestion.py
-├── main.py
-└── prompts/
-    └── personal_assistant.py
+└── apps/
+    └── backend/
+        ├── resume.pdf
+        ├── ingestion.py
+        ├── main.py
+        └── prompts/
+            └── personal_assistant.py
 ```
 
-Replace `resume.pdf` with the resume or document you want to index.
+The command-line ingestion script reads `resume.pdf` from `apps/backend/`. Replace that file with the PDF you want to index before running the script.
+
+You can also upload a PDF through the API's `POST /add-document` endpoint. It accepts one PDF per request and re-indexes the local collection. Open `http://127.0.0.1:8000/docs` to upload a file interactively.
 
 ## Scripts
 
 ### Ingest the document
 
-Run ingestion to process the PDF and create or update the local ChromaDB database:
+Run ingestion from the repository root to process the PDF and create or update the local ChromaDB database:
 
 ```bash
-uv run python ingestion.py
+uv run --directory apps/backend --project . python ingestion.py
 ```
 
-The script removes the existing `myndvault_documents` collection and recreates it with the new chunks. The local database is stored in `chroma_db/` and should not be committed.
+The script removes the existing `myndvault_documents` collection and recreates it with the new chunks. The local database is stored in `apps/backend/chroma_db/` and should not be committed.
 
-### Run a query
+### Run the backend API
 
-Run the MVP with the query defined in `main.py`:
+Start the API from the repository root:
 
 ```bash
-uv run python main.py
+npm run dev
 ```
 
-To change the question, update the `query` variable in `main.py`:
+This runs the backend API. To start only the frontend, run `npm run dev:frontend` from the repository root.
 
-```python
-query = "Your question here"
-```
+Open `http://127.0.0.1:8000/docs` to inspect and call the API. `POST /add-document` indexes an uploaded PDF, and `POST /ask` answers a question using the indexed collection. Both endpoints require Ollama; `/ask` also requires an indexed document collection.
 
-To test only the retrieved documents, use the debug block commented out at the end of `main.py`.
+Press `Ctrl+C` in the terminal to stop the server.
 
 ### Run unit tests
 
 Run the unit tests with pytest:
 
 ```bash
-uv run pytest
+uv run --directory apps/backend --project . python -m pytest
 ```
 
 ### Format the code
@@ -148,8 +157,8 @@ uv run pytest
 The formatters declared as dependencies can be run separately:
 
 ```bash
-uv run black .
-uv run isort .
+uv run --directory apps/backend --project . python -m black .
+uv run --directory apps/backend --project . python -m isort .
 ```
 
 ### Check the syntax
@@ -157,28 +166,50 @@ uv run isort .
 Use Python's compiler to validate all Python files:
 
 ```bash
-uv run python -m compileall -q main.py ingestion.py prompts
+uv run --directory apps/backend --project . python -m compileall -q main.py ingestion.py rag.py prompts
 ```
+
+### Run the frontend
+
+Start the Vue 3 development server from the repository root:
+
+```bash
+npm run dev:frontend
+```
+
+Create a production build with:
+
+```bash
+npm run build:frontend
+```
+
+The frontend uses Vite, Vue 3, and PrimeVue with the Aura theme. It is currently a starter page and is not yet connected to the backend API.
 
 ## Project Structure
 
 ```text
 .
-├── ingestion.py                 # PDF extraction, splitting, and indexing
-├── main.py                      # RAG chain setup and query
-├── prompts/
-│   └── personal_assistant.py    # Identity and response prompt
-├── chroma_db/                   # Local vector database created by ingestion
-├── resume.pdf                   # Document used by the MVP
-├── pyproject.toml               # Dependencies and Python version
-├── uv.lock                      # Dependency lock file
-├── .env                         # Local configuration
+├── apps/
+│   ├── backend/                 # Python RAG backend
+│   │   ├── ingestion.py
+│   │   ├── main.py
+│   │   ├── rag.py
+│   │   ├── prompts/
+│   │   ├── tests/
+│   │   ├── resume.pdf
+│   │   ├── pyproject.toml
+│   │   └── uv.lock
+│   └── frontend/                # Vue 3 + PrimeVue frontend
+│       ├── src/
+│       ├── package.json
+│       └── package-lock.json
+├── package.json                # Monorepo development scripts
 └── README.md
 ```
 
 ## Notes
 
 - Ollama must be available at `OLLAMA_BASE_URL`.
-- The local vector collection is persisted in `chroma_db/`.
-- Run `ingestion.py` again whenever the PDF is changed or replaced.
-- The project keeps the local database out of Git; `chroma_db/` is listed in `.gitignore`.
+- The local vector collection is persisted in `apps/backend/chroma_db/`.
+- Run `ingestion.py` again whenever `apps/backend/resume.pdf` is changed or replaced. PDFs uploaded with `POST /add-document` are indexed immediately.
+- The project keeps the local database out of Git; `chroma_db/` is listed in the root `.gitignore`.

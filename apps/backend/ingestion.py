@@ -96,3 +96,8 @@ def ingest_pdf(file_path: str) -> int:
     )
 
     return len(chunks)
+
+
+if __name__ == "__main__":
+    chunks_count = ingest_pdf(SOURCE)
+    print(f"Ingested {chunks_count} chunks from {SOURCE}.")

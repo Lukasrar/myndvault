@@ -1,0 +1,10 @@
+{
+  "name": "myndvault-rag-local-mvp",
+  "private": true,
+  "scripts": {
+    "dev": "npm run dev:backend",
+    "dev:backend": "uv run --directory apps/backend --project . python -m uvicorn main:app --reload",
+    "dev:frontend": "npm --prefix apps/frontend run dev",
+    "build:frontend": "npm --prefix apps/frontend run build"
+  }
+}
