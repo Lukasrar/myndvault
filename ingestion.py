@@ -7,6 +7,15 @@ from langchain_unstructured import UnstructuredLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_ollama import OllamaEmbeddings
 from langchain_chroma import Chroma
+from pypdf import PdfReader
+
+def pdf_has_text(file_path: str) -> bool:
+    with open(file_path, "rb") as pdf_file:
+        reader = PdfReader(pdf_file)
+        return any(
+            (page.extract_text() or "").strip()
+            for page in reader.pages
+        )
 
 load_dotenv()
 
@@ -21,19 +30,18 @@ def generate_chunk_id(content: str, index: int) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-if __name__ == "__main__":
-    print("Starting ingestion...")
-
+def ingest_pdf(file_path: str) -> int:
     # 1. Load document
     loader = UnstructuredLoader(
-        file_path=SOURCE,
+        file_path=file_path,
         chunking_strategy="basic",
         max_characters=1_000_000,
     )
 
-    documents = loader.load()
+    if not pdf_has_text(file_path):
+        raise ValueError("There's no content to be extracted.")
 
-    print(f"Loaded {len(documents)} document elements")
+    documents = loader.load()
 
     # 2. Split documents
     text_splitter = RecursiveCharacterTextSplitter(
@@ -52,8 +60,6 @@ if __name__ == "__main__":
             "document_type": "resume",
             "chunk_index": index,
         })
-
-    print(f"Generated {len(chunks)} chunks")
 
     # 4. Initialize embeddings
     embeddings = OllamaEmbeddings(
@@ -89,5 +95,4 @@ if __name__ == "__main__":
         ids=ids,
     )
 
-    print(f"Stored {len(chunks)} chunks")
-    print("Ingestion completed!")
+    return len(chunks)
