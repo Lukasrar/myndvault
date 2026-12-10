@@ -17,6 +17,7 @@ dependencies = [
     "pypdf>=6.21.4",
     "python-dotenv>=1.1.1",
     "python-multipart>=0.0.34",
+    "sqlalchemy>=2.1.10",
     "unstructured[pdf]>=0.23.1",
     "uvicorn[standard]>=0.56.0",
 ]

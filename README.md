@@ -51,11 +51,13 @@ Install uv if it is not already available:
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-Install the backend dependencies from the repository root:
+Install and sync the backend and frontend dependencies from the repository root:
 
 ```bash
-uv sync --project apps/backend
+npm run sync
 ```
+
+This creates/updates the backend virtual environment from `apps/backend/pyproject.toml` and installs frontend dependencies from its lockfile. Packages installed manually into the virtual environment but not declared by the project may be removed by the sync.
 
 Install and start Ollama. The recommended models are:
 

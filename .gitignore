@@ -70,6 +70,7 @@ celerybeat.pid
 
 # Local application data
 chroma_db/
+myndvault.db
 
 # Node.js and Vite
 node_modules/

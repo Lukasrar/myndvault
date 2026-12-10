@@ -2,33 +2,68 @@ import importlib
 import sys
 from io import BytesIO
 from types import ModuleType
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 from fastapi import HTTPException, UploadFile
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 
 @pytest.fixture
 def api(monkeypatch):
+    database_module = importlib.import_module("database")
+    monkeypatch.setattr(database_module, "engine", create_engine("sqlite:///:memory:"))
+
     rag_module = ModuleType("rag")
     rag_module.create_rag_chain = Mock(return_value=Mock())
     monkeypatch.setitem(sys.modules, "rag", rag_module)
     return importlib.import_module("main")
 
 
-def make_upload(filename="resume.pdf", content=b"%PDF-1.7\ncontent"):
-    return UploadFile(filename=filename, file=BytesIO(content))
-
-
-def test_get_answer_invokes_chain_with_question(api, monkeypatch):
+def test_get_answer_saves_messages_in_one_conversation(api, monkeypatch):
     chain = Mock()
-    chain.invoke.return_value = "Answer"
+    chain.invoke.side_effect = ["Answer", "Second answer"]
     monkeypatch.setattr(api, "chain", chain)
 
-    result = api.get_answer(api.AskRequest(question="What is in my resume?"))
+    with Session(api.engine) as db:
+        empty_chat = api.get_chat(db)
+        assert empty_chat.conversation_id is None
+        assert empty_chat.messages == []
 
-    assert result == {"answer": "Answer"}
-    chain.invoke.assert_called_once_with({"question": "What is in my resume?"})
+        first_result = api.get_answer(
+            db,
+            api.AskRequest(question="What is in my resume?"),
+        )
+        second_result = api.get_answer(
+            db,
+            api.AskRequest(question="What else is in my resume?"),
+        )
+
+        chat = api.get_chat(db)
+        assert chat.conversation_id is not None
+        assert [
+            (message.role, message.content)
+            for message in chat.messages
+        ] == [
+            ("user", "What is in my resume?"),
+            ("assistant", "Answer"),
+            ("user", "What else is in my resume?"),
+            ("assistant", "Second answer"),
+        ]
+
+    assert first_result == {"answer": "Answer"}
+    assert second_result == {"answer": "Second answer"}
+    chain.invoke.assert_has_calls(
+        [
+            call({"question": "What is in my resume?"}),
+            call({"question": "What else is in my resume?"}),
+        ]
+    )
+
+
+def make_upload(filename="resume.pdf", content=b"%PDF-1.7\ncontent"):
+    return UploadFile(filename=filename, file=BytesIO(content))
 
 
 @pytest.mark.parametrize("file_count", [0, 2])
